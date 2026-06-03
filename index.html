@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Binary Puzzle</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f0eb;
+    --surface: #fdfaf7;
+    --surface2: #f0ebe4;
+    --border: #e2d9cf;
+    --text: #3a2e26;
+    --text2: #8a7a6e;
+    --text3: #b8a898;
+    --c0-bg: #c2dff5; --c0-text: #1a527a; --c0-border: #8fc4e8; --c0-hover: #a8d2f0;
+    --c1-bg: #f5c2d8; --c1-text: #7a1a47; --c1-border: #e88fba; --c1-hover: #f0a8cc;
+    --easy: #c8ecd8; --easy-t: #1a6640; --easy-b: #8fd4b0;
+    --medium: #c8daf5; --medium-t: #1a3e7a; --medium-b: #8fb8e8;
+    --hard: #f5e0c8; --hard-t: #7a3e1a; --hard-b: #e8c08f;
+    --extreme: #eac8f5; --extreme-t: #5a1a7a; --extreme-b: #d08fe8;
+    --win: #1a6640; --err: #a32020; --hint: #7a5a1a;
+    --gold: #b8860b; --gold-bg: #fef9e7; --gold-border: #f0d080;
+    --radius: 12px; --cell-radius: 10px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 2rem 1rem 3rem;
+  }
+
+  .app { width: 100%; max-width: 540px; }
+
+  header { text-align: center; margin-bottom: 1.75rem; }
+  header h1 { font-size: 2rem; font-weight: 600; letter-spacing: -0.5px; color: var(--text); margin-bottom: 0.2rem; }
+  header p  { font-size: 0.875rem; color: var(--text2); font-weight: 300; }
+
+  .section-label {
+    font-size: 0.7rem; font-weight: 500; text-transform: uppercase;
+    letter-spacing: 1.5px; color: var(--text3); margin-bottom: 0.6rem;
+  }
+
+  /* Timer bar */
+  .timer-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 0.75rem 1rem;
+    margin-bottom: 1.25rem; gap: 1rem;
+  }
+  .timer-display {
+    display: flex; align-items: baseline; gap: 8px;
+  }
+  .timer-clock {
+    font-family: 'DM Mono', monospace; font-size: 1.6rem; font-weight: 500;
+    color: var(--text); letter-spacing: 1px; min-width: 80px;
+  }
+  .timer-clock.running { color: var(--easy-t); }
+  .timer-clock.paused  { color: var(--text3); }
+  .timer-label { font-size: 0.7rem; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; }
+
+  .records-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex: 1;
+  }
+  .record-chip {
+    text-align: center; padding: 4px 2px;
+    border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .record-chip .r-diff { font-size: 0.6rem; color: var(--text3); text-transform: uppercase; letter-spacing: 0.8px; }
+  .record-chip .r-time {
+    font-family: 'DM Mono', monospace; font-size: 0.72rem; font-weight: 500;
+    color: var(--text2); margin-top: 1px;
+  }
+  .record-chip.r-easy    { border-color: var(--easy-b);    background: #eef8f2; }
+  .record-chip.r-easy    .r-diff { color: var(--easy-t); }
+  .record-chip.r-medium  { border-color: var(--medium-b);  background: #eef3fc; }
+  .record-chip.r-medium  .r-diff { color: var(--medium-t); }
+  .record-chip.r-hard    { border-color: var(--hard-b);    background: #fdf4ec; }
+  .record-chip.r-hard    .r-diff { color: var(--hard-t); }
+  .record-chip.r-extreme { border-color: var(--extreme-b); background: #f6eefe; }
+  .record-chip.r-extreme .r-diff { color: var(--extreme-t); }
+  .record-chip.has-record .r-time { color: var(--gold); }
+
+  /* Pause btn */
+  .btn-pause {
+    padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text2);
+    font-family: 'DM Sans', sans-serif; font-size: 0.8rem; font-weight: 500;
+    cursor: pointer; transition: background 0.12s; white-space: nowrap;
+  }
+  .btn-pause:hover { background: var(--surface2); }
+
+  /* Difficulty */
+  .diff-section { margin-bottom: 1.25rem; }
+  .diff-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .diff-btn {
+    padding: 8px 4px; border-radius: 99px; border: 1.5px solid transparent;
+    font-family: 'DM Sans', sans-serif; font-size: 0.8rem; font-weight: 500;
+    cursor: pointer; transition: all 0.15s; text-align: center;
+  }
+  .diff-btn[data-d="easy"]    { background: var(--easy);    color: var(--easy-t);    border-color: var(--easy-b); }
+  .diff-btn[data-d="medium"]  { background: var(--medium);  color: var(--medium-t);  border-color: var(--medium-b); }
+  .diff-btn[data-d="hard"]    { background: var(--hard);    color: var(--hard-t);    border-color: var(--hard-b); }
+  .diff-btn[data-d="extreme"] { background: var(--extreme); color: var(--extreme-t); border-color: var(--extreme-b); }
+  .diff-btn.active { box-shadow: 0 0 0 3px currentColor; opacity: 1; }
+  .diff-btn:not(.active) { opacity: 0.7; }
+  .diff-btn:hover { opacity: 1; }
+  .diff-size { font-family: 'DM Mono', monospace; font-size: 0.7rem; display: block; margin-top: 2px; opacity: 0.75; }
+
+  /* Controls */
+  .controls-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 0.875rem;
+  }
+  .grid-info {
+    font-family: 'DM Mono', monospace; font-size: 0.75rem; color: var(--text2);
+    background: var(--surface2); padding: 4px 10px; border-radius: 99px;
+    border: 1px solid var(--border);
+  }
+  .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .btn {
+    padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text);
+    font-family: 'DM Sans', sans-serif; font-size: 0.8rem; font-weight: 500;
+    cursor: pointer; transition: background 0.12s, transform 0.08s;
+  }
+  .btn:hover { background: var(--surface2); }
+  .btn:active { transform: scale(0.97); }
+
+  /* Grid */
+  #grid-wrap {
+    display: flex; justify-content: center;
+    margin-bottom: 1.25rem; background: var(--surface);
+    border-radius: var(--radius); border: 1px solid var(--border); padding: 1rem;
+    position: relative;
+  }
+  .grid { display: grid; gap: 5px; }
+
+  /* Pause overlay */
+  .pause-overlay {
+    display: none; position: absolute; inset: 0;
+    background: rgba(253,250,247,0.92); border-radius: var(--radius);
+    align-items: center; justify-content: center; flex-direction: column; gap: 6px;
+    font-size: 1rem; font-weight: 500; color: var(--text2);
+  }
+  .pause-overlay.show { display: flex; }
+  .pause-overlay span { font-size: 2rem; }
+
+  .cell {
+    display: flex; align-items: center; justify-content: center;
+    border-radius: var(--cell-radius); cursor: pointer;
+    font-family: 'DM Mono', monospace; font-weight: 500;
+    border: 2px solid transparent; transition: all 0.1s;
+    user-select: none; position: relative;
+  }
+  .cell.empty    { background: var(--surface2); color: var(--text3); border-color: var(--border); }
+  .cell.empty:hover { background: #e8e0d8; border-color: #c8b8a8; }
+  .cell.v0       { background: var(--c0-bg); color: var(--c0-text); border-color: var(--c0-border); }
+  .cell.v0:hover:not(.fixed) { background: var(--c0-hover); }
+  .cell.v1       { background: var(--c1-bg); color: var(--c1-text); border-color: var(--c1-border); }
+  .cell.v1:hover:not(.fixed) { background: var(--c1-hover); }
+  .cell.fixed    { cursor: default; }
+  .cell.fixed::after {
+    content: ''; position: absolute; inset: 3px; border-radius: 6px;
+    border: 1.5px solid currentColor; opacity: 0.25; pointer-events: none;
+  }
+  .cell.error {
+    border-color: #e87878 !important; background-color: #fde8e8 !important;
+    color: var(--err) !important; animation: shake 0.3s ease;
+  }
+  .cell.hint-flash { animation: hint-pop 0.5s ease; }
+
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-3px)} 75%{transform:translateX(3px)} }
+  @keyframes hint-pop { 0%{transform:scale(1)} 40%{transform:scale(1.18)} 100%{transform:scale(1)} }
+
+  /* Win banner */
+  .win-banner {
+    display: none; border-radius: var(--radius); padding: 1rem 1.25rem;
+    text-align: center; margin-bottom: 1rem; animation: pop-in 0.3s ease;
+    border: 1.5px solid var(--easy-b); background: var(--easy);
+  }
+  .win-banner.show { display: block; }
+  .win-banner.new-record { background: var(--gold-bg); border-color: var(--gold-border); }
+  .win-banner h2 { font-size: 1.1rem; font-weight: 600; color: var(--easy-t); margin-bottom: 0.2rem; }
+  .win-banner.new-record h2 { color: var(--gold); }
+  .win-banner p  { font-size: 0.8rem; color: var(--easy-t); opacity: 0.8; }
+  .win-banner.new-record p { color: var(--gold); }
+  @keyframes pop-in { from{transform:scale(0.95);opacity:0} to{transform:scale(1);opacity:1} }
+
+  /* Legend */
+  .legend { display: flex; gap: 1rem; justify-content: center; margin-bottom: 1rem; }
+  .legend-item { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--text2); }
+  .legend-swatch {
+    width: 26px; height: 26px; border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Mono', monospace; font-size: 0.75rem; font-weight: 500;
+  }
+  .sw0 { background: var(--c0-bg); color: var(--c0-text); border: 1.5px solid var(--c0-border); }
+  .sw1 { background: var(--c1-bg); color: var(--c1-text); border: 1.5px solid var(--c1-border); }
+
+  #msg { text-align: center; font-size: 0.875rem; min-height: 22px; font-weight: 500; margin-bottom: 0.75rem; }
+  #msg.win  { color: var(--win); font-size: 1rem; }
+  #msg.err  { color: var(--err); }
+  #msg.hint { color: var(--hint); }
+  #msg.info { color: var(--text2); }
+
+  .rules {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 0.875rem 1rem;
+  }
+  .rules ul { list-style: none; display: flex; flex-direction: column; gap: 0.3rem; }
+  .rules li { font-size: 0.8rem; color: var(--text2); padding-left: 1rem; position: relative; line-height: 1.5; }
+  .rules li::before { content: '·'; position: absolute; left: 0; color: var(--text3); font-size: 1rem; top: -1px; }
+
+  /* Records modal */
+  .modal-backdrop {
+    display: none; position: fixed; inset: 0;
+    background: rgba(58,46,38,0.35); z-index: 100;
+    align-items: center; justify-content: center; padding: 1rem;
+  }
+  .modal-backdrop.show { display: flex; }
+  .modal {
+    background: var(--surface); border-radius: var(--radius);
+    border: 1px solid var(--border); padding: 1.5rem;
+    width: 100%; max-width: 420px; animation: pop-in 0.2s ease;
+  }
+  .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; }
+  .modal-header h2 { font-size: 1rem; font-weight: 600; }
+  .modal-close {
+    background: none; border: none; font-size: 1.2rem; cursor: pointer;
+    color: var(--text3); padding: 2px 6px; border-radius: 6px;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .modal-close:hover { background: var(--surface2); color: var(--text); }
+
+  .records-table { width: 100%; border-collapse: collapse; }
+  .records-table th {
+    font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--text3); font-weight: 500; padding: 4px 8px; text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  .records-table td { padding: 8px 8px; font-size: 0.85rem; border-bottom: 1px solid var(--surface2); }
+  .records-table tr:last-child td { border-bottom: none; }
+  .td-diff { font-weight: 500; }
+  .td-diff.easy    { color: var(--easy-t); }
+  .td-diff.medium  { color: var(--medium-t); }
+  .td-diff.hard    { color: var(--hard-t); }
+  .td-diff.extreme { color: var(--extreme-t); }
+  .td-time { font-family: 'DM Mono', monospace; color: var(--text); }
+  .td-time.gold    { color: var(--gold); font-weight: 500; }
+  .td-date { font-size: 0.75rem; color: var(--text3); }
+  .td-count { font-size: 0.78rem; color: var(--text2); }
+
+  .no-records { text-align: center; color: var(--text3); font-size: 0.85rem; padding: 1.5rem 0; }
+
+  .modal-footer { margin-top: 1rem; display: flex; justify-content: flex-end; }
+  .btn-clear {
+    padding: 6px 14px; border-radius: 8px; border: 1px solid #e8c0c0;
+    background: #fdf0f0; color: var(--err);
+    font-family: 'DM Sans', sans-serif; font-size: 0.8rem; cursor: pointer;
+  }
+  .btn-clear:hover { background: #fde0e0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Binary Puzzle</h1>
+    <p>Fill the grid · 0s and 1s · follow the rules</p>
+  </header>
+
+  <!-- Timer + Records -->
+  <div class="timer-bar">
+    <div>
+      <div class="section-label">Current time</div>
+      <div class="timer-display">
+        <div class="timer-clock" id="timer-clock">00:00</div>
+      </div>
+    </div>
+    <div style="flex:1">
+      <div class="section-label">Best times</div>
+      <div class="records-grid" id="records-mini"></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+      <button class="btn-pause" id="btn-pause">⏸ Pause</button>
+      <button class="btn-pause" id="btn-records" style="font-size:0.75rem">🏆 Records</button>
+    </div>
+  </div>
+
+  <!-- Difficulty -->
+  <div class="diff-section">
+    <div class="section-label">Difficulty</div>
+    <div class="diff-row">
+      <button class="diff-btn active" data-d="easy">Easy<span class="diff-size">4 × 4</span></button>
+      <button class="diff-btn" data-d="medium">Medium<span class="diff-size">6 × 6</span></button>
+      <button class="diff-btn" data-d="hard">Hard<span class="diff-size">8 × 8</span></button>
+      <button class="diff-btn" data-d="extreme">Extreme<span class="diff-size">10 × 10</span></button>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls-bar">
+    <span class="grid-info" id="size-lbl">4 × 4</span>
+    <div class="btn-row">
+      <button class="btn" id="btn-check">Check</button>
+      <button class="btn" id="btn-hint">Hint</button>
+      <button class="btn" id="btn-solve">Solve</button>
+      <button class="btn" id="btn-new">New game</button>
+    </div>
+  </div>
+
+  <!-- Grid -->
+  <div id="grid-wrap">
+    <div class="grid" id="grid"></div>
+    <div class="pause-overlay" id="pause-overlay">
+      <span>⏸</span>
+      Paused — click to resume
+    </div>
+  </div>
+
+  <!-- Win banner -->
+  <div class="win-banner" id="win-banner">
+    <h2 id="win-title">Puzzle solved!</h2>
+    <p id="win-sub">Hit "New game" to play again</p>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-swatch sw0">0</div> Zero — blue</div>
+    <div class="legend-item"><div class="legend-swatch sw1">1</div> One — pink</div>
+  </div>
+
+  <div id="msg"></div>
+
+  <div class="rules">
+    <div class="section-label">Rules</div>
+    <ul>
+      <li>No three of the same digit in a row or column</li>
+      <li>Each row and column must contain equal 0s and 1s</li>
+      <li>No two rows or columns may be identical</li>
+      <li>Click a cell to cycle: empty → 0 → 1 → empty</li>
+    </ul>
+  </div>
+</div>
+
+<!-- Records modal -->
+<div class="modal-backdrop" id="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>🏆 All-time records</h2>
+      <button class="modal-close" id="modal-close">✕</button>
+    </div>
+    <div id="modal-body"></div>
+    <div class="modal-footer">
+      <button class="btn-clear" id="btn-clear-records">Clear all records</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DIFFS = {
+  easy:    { size: 4,  reveal: 0.62 },
+  medium:  { size: 6,  reveal: 0.50 },
+  hard:    { size: 8,  reveal: 0.40 },
+  extreme: { size: 10, reveal: 0.30 }
+};
+
+let diff = 'easy';
+let solution = [], puzzle = [], userGrid = [];
+
+// ── Timer state ──
+let timerSec = 0;
+let timerInterval = null;
+let timerRunning = false;
+let paused = false;
+let gameOver = false;
+let hintUsed = false;
+
+function fmtTime(s) {
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return String(m).padStart(2,'0') + ':' + String(sec).padStart(2,'0');
+}
+
+function startTimer() {
+  stopTimer();
+  timerSec = 0;
+  gameOver = false;
+  hintUsed = false;
+  paused = false;
+  timerRunning = true;
+  updateClockDisplay();
+  timerInterval = setInterval(() => {
+    if (!paused && !gameOver) { timerSec++; updateClockDisplay(); }
+  }, 1000);
+}
+
+function stopTimer() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+  timerRunning = false;
+}
+
+function updateClockDisplay() {
+  const el = document.getElementById('timer-clock');
+  el.textContent = fmtTime(timerSec);
+  el.className = 'timer-clock ' + (paused ? 'paused' : timerRunning ? 'running' : '');
+}
+
+function togglePause() {
+  if (gameOver) return;
+  paused = !paused;
+  document.getElementById('btn-pause').textContent = paused ? '▶ Resume' : '⏸ Pause';
+  document.getElementById('pause-overlay').classList.toggle('show', paused);
+  updateClockDisplay();
+}
+
+// ── Records (localStorage) ──
+const STORE_KEY = 'binarypuzzle_records_v1';
+
+function loadRecords() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; }
+  catch { return {}; }
+}
+
+function saveRecord(d, seconds) {
+  const records = loadRecords();
+  if (!records[d]) records[d] = { best: seconds, count: 1, history: [] };
+  else {
+    if (seconds < records[d].best) records[d].best = seconds;
+    records[d].count = (records[d].count || 0) + 1;
+  }
+  const entry = { time: seconds, date: new Date().toLocaleDateString() };
+  if (!records[d].history) records[d].history = [];
+  records[d].history.unshift(entry);
+  if (records[d].history.length > 20) records[d].history = records[d].history.slice(0, 20);
+  localStorage.setItem(STORE_KEY, JSON.stringify(records));
+  return seconds === records[d].best;
+}
+
+function renderRecordsMini() {
+  const records = loadRecords();
+  const container = document.getElementById('records-mini');
+  container.innerHTML = '';
+  ['easy','medium','hard','extreme'].forEach(d => {
+    const chip = document.createElement('div');
+    chip.className = `record-chip r-${d}`;
+    const rec = records[d];
+    const hasBest = rec && rec.best != null;
+    if (hasBest) chip.classList.add('has-record');
+    chip.innerHTML = `<div class="r-diff">${d.charAt(0).toUpperCase()+d.slice(1)}</div>
+      <div class="r-time">${hasBest ? fmtTime(rec.best) : '--:--'}</div>`;
+    container.appendChild(chip);
+  });
+}
+
+function renderRecordsModal() {
+  const records = loadRecords();
+  const body = document.getElementById('modal-body');
+  const diffs = ['easy','medium','hard','extreme'];
+  const any = diffs.some(d => records[d] && records[d].history && records[d].history.length > 0);
+
+  if (!any) {
+    body.innerHTML = '<div class="no-records">No records yet — complete a puzzle to set your first time!</div>';
+    return;
+  }
+
+  let rows = '';
+  diffs.forEach(d => {
+    const rec = records[d];
+    if (!rec || !rec.history || !rec.history.length) return;
+    const label = d.charAt(0).toUpperCase() + d.slice(1);
+    rec.history.slice(0, 5).forEach((entry, i) => {
+      const isBest = entry.time === rec.best && i === 0;
+      rows += `<tr>
+        <td class="td-diff ${d}">${i === 0 ? label : ''}</td>
+        <td class="td-time ${isBest ? 'gold' : ''}">${fmtTime(entry.time)}${isBest ? ' ★' : ''}</td>
+        <td class="td-date">${entry.date}</td>
+      </tr>`;
+    });
+    if (rec.count > 1) {
+      rows += `<tr><td colspan="3" class="td-count" style="padding-bottom:10px">${rec.count} games played · best: ${fmtTime(rec.best)}</td></tr>`;
+    }
+  });
+
+  body.innerHTML = `<table class="records-table">
+    <thead><tr><th>Difficulty</th><th>Time</th><th>Date</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+// ── Game logic ──
+function rand(n) { return Math.floor(Math.random() * n); }
+
+function generateSolution(n) {
+  const grid = Array.from({length: n}, () => Array(n).fill(-1));
+  function valid(g, r, c, v) {
+    const row = g[r];
+    if (row.filter(x=>x===0).length >= n/2 && v===0) return false;
+    if (row.filter(x=>x===1).length >= n/2 && v===1) return false;
+    if (c>=2 && row[c-1]===v && row[c-2]===v) return false;
+    if (r>=2 && g[r-1][c]===v && g[r-2][c]===v) return false;
+    const col = g.map(x=>x[c]);
+    if (col.filter(x=>x===0).length >= n/2 && v===0) return false;
+    if (col.filter(x=>x===1).length >= n/2 && v===1) return false;
+    return true;
+  }
+  function solve(g, pos) {
+    if (pos === n*n) {
+      const rows = g.map(r=>r.join(''));
+      const cols = Array.from({length:n},(_,i)=>g.map(r=>r[i]).join(''));
+      return new Set(rows).size===n && new Set(cols).size===n;
+    }
+    const r=Math.floor(pos/n), c=pos%n;
+    const vals = Math.random()<0.5?[0,1]:[1,0];
+    for (const v of vals) {
+      if (valid(g,r,c,v)) { g[r][c]=v; if(solve(g,pos+1)) return true; g[r][c]=-1; }
+    }
+    return false;
+  }
+  solve(grid, 0);
+  return grid;
+}
+
+function makePuzzle(sol, revealRate) {
+  const n = sol.length;
+  const cells = [];
+  for (let r=0;r<n;r++) for (let c=0;c<n;c++) cells.push([r,c]);
+  cells.sort(()=>Math.random()-0.5);
+  const puz = sol.map(r=>[...r]);
+  const keep = Math.ceil(n*n*revealRate);
+  for (let i=keep;i<cells.length;i++) puz[cells[i][0]][cells[i][1]] = -1;
+  return puz;
+}
+
+function newGame() {
+  const {size, reveal} = DIFFS[diff];
+  solution = generateSolution(size);
+  puzzle = makePuzzle(solution, reveal);
+  userGrid = puzzle.map(r=>[...r]);
+  document.getElementById('size-lbl').textContent = `${size} × ${size}`;
+  document.getElementById('win-banner').classList.remove('show','new-record');
+  document.getElementById('pause-overlay').classList.remove('show');
+  document.getElementById('btn-pause').textContent = '⏸ Pause';
+  setMsg('','');
+  gameOver = false; paused = false; hintUsed = false;
+  startTimer();
+  renderGrid();
+}
+
+function cellSize(n) {
+  const max = Math.min(480, window.innerWidth - 80);
+  return Math.min(Math.floor((max-(n-1)*5)/n), 56);
+}
+
+function renderGrid() {
+  const n = DIFFS[diff].size;
+  const cs = cellSize(n);
+  const grid = document.getElementById('grid');
+  grid.style.gridTemplateColumns = `repeat(${n},${cs}px)`;
+  grid.innerHTML = '';
+  for (let r=0;r<n;r++) for (let c=0;c<n;c++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.style.width = cell.style.height = cs+'px';
+    cell.style.fontSize = Math.max(13, Math.floor(cs*0.38))+'px';
+    const val = userGrid[r][c];
+    const fixed = puzzle[r][c] !== -1;
+    if (val===0)      { cell.classList.add('v0'); cell.textContent='0'; }
+    else if (val===1) { cell.classList.add('v1'); cell.textContent='1'; }
+    else              { cell.classList.add('empty'); }
+    if (fixed) cell.classList.add('fixed');
+    else cell.addEventListener('click', () => toggleCell(r,c));
+    cell.dataset.r=r; cell.dataset.c=c;
+    grid.appendChild(cell);
+  }
+}
+
+function toggleCell(r,c) {
+  if (paused || gameOver) return;
+  const v = userGrid[r][c];
+  userGrid[r][c] = v===-1?0:v===0?1:-1;
+  clearErrors();
+  document.getElementById('win-banner').classList.remove('show','new-record');
+  renderGrid();
+  if (userGrid.every(row=>row.every(v=>v!==-1))) checkWin(true);
+}
+
+function clearErrors() { document.querySelectorAll('.cell.error').forEach(e=>e.classList.remove('error')); }
+
+function getErrors() {
+  const n=DIFFS[diff].size, errs=new Set();
+  for (let r=0;r<n;r++) {
+    for (let c=0;c<n;c++) {
+      const v=userGrid[r][c]; if(v===-1) continue;
+      if(c>=2&&userGrid[r][c-1]===v&&userGrid[r][c-2]===v) [c,c-1,c-2].forEach(x=>errs.add(`${r},${x}`));
+      if(r>=2&&userGrid[r-1][c]===v&&userGrid[r-2][c]===v) [r,r-1,r-2].forEach(x=>errs.add(`${x},${c}`));
+    }
+    const row=userGrid[r];
+    if(row.filter(x=>x===0).length>n/2) row.forEach((v,c)=>{if(v===0)errs.add(`${r},${c}`);});
+    if(row.filter(x=>x===1).length>n/2) row.forEach((v,c)=>{if(v===1)errs.add(`${r},${c}`);});
+  }
+  for (let c=0;c<n;c++) {
+    const col=userGrid.map(r=>r[c]);
+    if(col.filter(x=>x===0).length>n/2) col.forEach((v,r)=>{if(v===0)errs.add(`${r},${c}`);});
+    if(col.filter(x=>x===1).length>n/2) col.forEach((v,r)=>{if(v===1)errs.add(`${r},${c}`);});
+  }
+  const rows=userGrid.map(r=>r.join(''));
+  const seen=new Map();
+  rows.forEach((row,r)=>{
+    if(!row.includes('-1')){
+      if(seen.has(row)){const n2=DIFFS[diff].size;for(let c=0;c<n2;c++){errs.add(`${r},${c}`);errs.add(`${seen.get(row)},${c}`);}}
+      else seen.set(row,r);
+    }
+  });
+  return errs;
+}
+
+function checkWin(auto=false) {
+  const full=userGrid.every(r=>r.every(v=>v!==-1));
+  if(!full){if(!auto)setMsg('Fill all cells first.','err');return false;}
+  const errs=getErrors();
+  if(errs.size>0){highlightErrors(errs);setMsg('Some cells break the rules.','err');return false;}
+
+  // Win!
+  gameOver = true;
+  stopTimer();
+  setMsg('','');
+
+  const banner = document.getElementById('win-banner');
+  const title  = document.getElementById('win-title');
+  const sub    = document.getElementById('win-sub');
+
+  if (!hintUsed) {
+    const isNewRecord = saveRecord(diff, timerSec);
+    renderRecordsMini();
+    if (isNewRecord) {
+      banner.classList.add('new-record');
+      title.textContent = '★ New record!';
+      sub.textContent   = `${fmtTime(timerSec)} — your best time for ${diff}!`;
+    } else {
+      banner.classList.remove('new-record');
+      title.textContent = 'Puzzle solved!';
+      sub.textContent   = `Finished in ${fmtTime(timerSec)} · Hit "New game" to play again`;
+    }
+  } else {
+    banner.classList.remove('new-record');
+    title.textContent = 'Puzzle solved!';
+    sub.textContent   = `Finished in ${fmtTime(timerSec)} (hints used — time not recorded)`;
+  }
+
+  banner.classList.add('show');
+  return true;
+}
+
+function highlightErrors(errs) {
+  errs.forEach(key=>{
+    const [r,c]=key.split(',');
+    const cell=document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
+    if(cell) cell.classList.add('error');
+  });
+}
+
+function giveHint() {
+  if (paused || gameOver) return;
+  const n=DIFFS[diff].size, empties=[];
+  for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(userGrid[r][c]===-1) empties.push([r,c]);
+  if(!empties.length){setMsg('No empty cells left!','info');return;}
+  const [r,c]=empties[rand(empties.length)];
+  userGrid[r][c]=solution[r][c];
+  hintUsed=true;
+  clearErrors(); renderGrid();
+  const cell=document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
+  if(cell){cell.classList.add('hint-flash');setTimeout(()=>cell.classList.remove('hint-flash'),600);}
+  setMsg('Hint placed (time won\'t be recorded)','hint');
+  if(userGrid.every(row=>row.every(v=>v!==-1))) setTimeout(()=>checkWin(true),150);
+}
+
+function solveAll() {
+  userGrid=solution.map(r=>[...r]);
+  hintUsed=true; gameOver=true; stopTimer();
+  clearErrors(); renderGrid();
+  const banner=document.getElementById('win-banner');
+  banner.classList.remove('new-record'); banner.classList.add('show');
+  document.getElementById('win-title').textContent='Puzzle solved!';
+  document.getElementById('win-sub').textContent='Auto-solved — time not recorded';
+  setMsg('','');
+}
+
+function setMsg(txt,cls) { const el=document.getElementById('msg'); el.textContent=txt; el.className=cls; }
+
+// ── Event listeners ──
+document.querySelectorAll('.diff-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.diff-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active'); diff=btn.dataset.d; newGame();
+  });
+});
+
+document.getElementById('btn-new').addEventListener('click', newGame);
+document.getElementById('btn-check').addEventListener('click', ()=>checkWin(false));
+document.getElementById('btn-hint').addEventListener('click', giveHint);
+document.getElementById('btn-solve').addEventListener('click', solveAll);
+document.getElementById('btn-pause').addEventListener('click', togglePause);
+document.getElementById('pause-overlay').addEventListener('click', ()=>{ if(paused) togglePause(); });
+
+document.getElementById('btn-records').addEventListener('click', ()=>{
+  renderRecordsModal();
+  document.getElementById('modal-backdrop').classList.add('show');
+});
+document.getElementById('modal-close').addEventListener('click', ()=>{
+  document.getElementById('modal-backdrop').classList.remove('show');
+});
+document.getElementById('modal-backdrop').addEventListener('click', e=>{
+  if(e.target===document.getElementById('modal-backdrop'))
+    document.getElementById('modal-backdrop').classList.remove('show');
+});
+document.getElementById('btn-clear-records').addEventListener('click', ()=>{
+  if(confirm('Clear all records?')){
+    localStorage.removeItem(STORE_KEY);
+    renderRecordsMini(); renderRecordsModal();
+  }
+});
+
+window.addEventListener('resize', renderGrid);
+
+renderRecordsMini();
+newGame();
+</script>
+</body>
+</html>
